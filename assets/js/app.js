@@ -388,10 +388,7 @@
     let ci = search.checkin, co = search.checkout;
     const ram = (C.seasons || [])[0];
     if (opts.season === 'ramadan' && ram) { ci = ram.from; co = addDays(ram.from, 5); }
-    const rooms = {}; h.rooms.forEach(t => { rooms[t] = 0; });
     const g = search.guests || 2;
-    const fit = h.rooms.slice().reverse().find(t => RT[t].guests <= g) || h.rooms[0];
-    rooms[fit] = Math.max(1, Math.ceil(g / RT[fit].guests));
     const ph = h.photos, ds = designList(h);
     const gallery = ph.map(p => ({ src: photo(h, p[0]), cap: p[1] }));
     const tabs = [h.video && ['video', 'فيديو الجولة'], ['ov', 'نظرة عامة'], ['rooms', 'الغرف والأسعار'], ds.length && ['designs', 'من تصاميمنا'], ['location', 'الموقع']].filter(Boolean);
@@ -438,25 +435,26 @@
           </section>
         </div>
         <aside class="book" id="book" aria-labelledby="book-title">
-          <form class="panel" id="book-form" novalidate>
+          <div class="panel" id="book-form">
             <h2 id="book-title">احجز في ${esc(h.name)}</h2>
+            <p class="bk-lead">3 اختيارات بس، وبعدها نكمل معاك على واتساب.</p>
+            <div class="bk-step"><span class="bk-n">1</span><span class="bk-q">إمتى؟</span></div>
             <div class="row2">
-              <div class="field"><label for="b-in">الوصول</label><input type="date" id="b-in" min="${today}" value="${ci}" required><small class="hijri" data-for="b-in"></small></div>
-              <div class="field"><label for="b-out">المغادرة</label><input type="date" id="b-out" min="${addDays(today, 1)}" value="${co}" required><small class="hijri" data-for="b-out"></small></div>
+              <div class="field"><label for="b-in">الوصول</label><input type="date" id="b-in" min="${today}" value="${ci}"><small class="hijri" data-for="b-in"></small></div>
+              <div class="field"><label for="b-out">المغادرة</label><input type="date" id="b-out" min="${addDays(today, 1)}" value="${co}"><small class="hijri" data-for="b-out"></small></div>
             </div>
-            <fieldset class="rooms"><legend>الغرف</legend>
-              ${h.rooms.map(t => `<div class="stepper" data-type="${t}"><span class="st-l">${RT[t].name}<small>حتى ${persons(RT[t].guests)}</small></span>
-                <span class="st-c"><button type="button" class="st-b" data-d="1" aria-label="زوّد ${RT[t].name}">+</button><output aria-live="polite">${rooms[t]}</output><button type="button" class="st-b" data-d="-1" aria-label="قلّل ${RT[t].name}">−</button></span></div>`).join('')}
-            </fieldset>
-            <div class="field"><label for="b-g">عدد الأفراد</label><input type="number" id="b-g" min="1" value="${g}" inputmode="numeric"></div>
+            <div class="bk-step"><span class="bk-n">2</span><span class="bk-q">كام فرد؟</span></div>
+            <div class="stepper bk-g"><span class="st-l">عدد الأفراد</span>
+              <span class="st-c"><button type="button" class="st-b" data-d="1" aria-label="زوّد عدد الأفراد">+</button><output id="b-g" aria-live="polite">${g}</output><button type="button" class="st-b" data-d="-1" aria-label="قلّل عدد الأفراد">−</button></span></div>
+            <div class="bk-step"><span class="bk-n">3</span><span class="bk-q">نوع الغرفة</span></div>
+            <div class="chips-f bk-rt" role="group" aria-label="نوع الغرفة">
+              <button type="button" class="chip-f" data-rt="auto" aria-pressed="true">اقترحوا عليّا</button>
+              ${h.rooms.map(t => `<button type="button" class="chip-f" data-rt="${t}" aria-pressed="false">${RT[t].short}</button>`).join('')}
+            </div>
             <div class="summary" aria-live="polite"></div>
-            <div class="field"><label for="b-name">الاسم بالكامل</label><input id="b-name" autocomplete="name" required></div>
-            <div class="field"><label for="b-phone">رقم الجوال أو الواتساب</label><input id="b-phone" type="tel" dir="ltr" autocomplete="tel" placeholder="+20 1xx xxx xxxx" required></div>
-            <div class="field"><label for="b-notes">ملاحظات <span class="opt">(اختياري)</span></label><textarea id="b-notes" rows="2" placeholder="مثلاً: دور عالي، غرف جنب بعض، وقت الوصول"></textarea></div>
-            <button class="btn btn-gold wide" type="submit">احجز الآن</button>
-            <p class="form-err" role="alert" hidden></p>
-            <p class="muted small center">مفيش دفع دلوقتي. بنأكد معاك التوفر والسعر ومواعيد الدخول وسياسة الإلغاء الأول.</p>
-          </form>
+            <a class="btn btn-wa wide bk-send" id="b-send" href="#" target="_blank" rel="noopener"><span class="ico" data-icon="whatsapp"></span>احجز على واتساب</a>
+            <p class="muted small center">مفيش دفع دلوقتي ولا تسجيل. بنأكد معاك التوفر والسعر على واتساب الأول.</p>
+          </div>
         </aside>
       </div>
       ${others.length ? `<section class="more-h"><h2>فنادق تانية ممكن تعجبك</h2><div class="h-grid">${others.map(hotelCard).join('')}</div></section>` : ''}
@@ -465,10 +463,13 @@
 
     const f = $('#book-form');
     hijriHints(f); linkDates('b-in', 'b-out', f);
-    const upd = () => renderSummary(h, rooms);
-    const setRoom = (t, v) => { rooms[t] = Math.max(0, Math.min(50, v)); $(`.stepper[data-type="${t}"] output`).textContent = rooms[t]; upd(); };
-    $$('.stepper', f).forEach(st => st.addEventListener('click', e => { const b = e.target.closest('.st-b'); if (b) setRoom(st.dataset.type, rooms[st.dataset.type] + Number(b.dataset.d)); }));
-    $$('[data-add]').forEach(b => b.addEventListener('click', () => { setRoom(b.dataset.add, rooms[b.dataset.add] + 1); jump('book'); }));
+    hydrateIcons(f);
+    const st = { g, rt: 'auto' };
+    const upd = () => renderBooking(h, st);
+    $('.bk-g').addEventListener('click', e => { const b = e.target.closest('.st-b'); if (!b) return; st.g = Math.max(1, Math.min(200, st.g + Number(b.dataset.d))); $('#b-g').textContent = st.g; upd(); });
+    const pick = t => { st.rt = t; $$('.bk-rt .chip-f').forEach(c => c.setAttribute('aria-pressed', String(c.dataset.rt === t))); upd(); };
+    $$('.bk-rt .chip-f').forEach(c => c.addEventListener('click', () => pick(c.dataset.rt)));
+    $$('[data-add]').forEach(b => b.addEventListener('click', () => { pick(b.dataset.add); jump('book'); }));
     ['b-in', 'b-out'].forEach(x => $('#' + x).addEventListener('change', upd));
     $$('[data-jump]').forEach(b => b.addEventListener('click', () => jump(b.dataset.jump)));
     const wv = $('[data-wa-video]'); if (wv) wv.href = waLink(`السلام عليكم، ممكن فيديو لغرفة في فندق ${h.name}؟`);
@@ -476,86 +477,62 @@
     $$('.g-item').forEach(b => b.addEventListener('click', () => openLightbox(gallery, Number(b.dataset.k))));
     $$('.d-item').forEach(b => b.addEventListener('click', () => openLightbox(ds.map((s, i) => ({ src: s, cap: `تصميم ${i + 1} من ${ds.length}` })), Number(b.dataset.dk))));
     let started = false;
-    f.addEventListener('input', () => { if (!started) { started = true; track('InitiateCheckout', { content_name: h.name }); } });
-    f.addEventListener('submit', ev => { ev.preventDefault(); submitBooking(h, rooms, f); });
+    f.addEventListener('click', () => { if (!started) { started = true; track('InitiateCheckout', { content_name: h.name }); } });
+    $('#b-send').addEventListener('click', () => sendBooking(h, st));
     window.scrollTo(0, 0);
   }
   function jump(id) {
     const el = $('#' + id); if (!el) return;
     scrollToEl(el);
-    if (id === 'book') setTimeout(() => $('#b-in').focus({ preventScroll: true }), 450);
   }
 
-  function renderSummary(h, rooms) {
-    const ci = $('#b-in').value, co = $('#b-out').value, box = $('.summary');
-    const n = nightsBetween(ci, co);
-    if (!ci || !co || n <= 0) { box.innerHTML = '<p class="muted">اختار تاريخ الوصول والمغادرة.</p>'; $('.m-bar-t').textContent = ''; return; }
-    const q = quote(h, ci, co, rooms);
-    const cap = Object.entries(rooms).reduce((a, [t, k]) => a + RT[t].guests * k, 0);
-    const lines = q.lines.map(l => `<li><span>${l.qty} × ${RT[l.type].name}</span><span>${l.sub != null ? money(l.sub) : '—'}</span></li>`).join('');
+  function planRooms(h, st) {
+    if (st.rt !== 'auto') return { [st.rt]: Math.max(1, Math.ceil(st.g / RT[st.rt].guests)) };
+    const fit = h.rooms.slice().reverse().find(t => RT[t].guests <= st.g) || h.rooms[0];
+    return { [fit]: Math.max(1, Math.ceil(st.g / RT[fit].guests)) };
+  }
+  function bookingData(h, st) {
+    const ci = $('#b-in').value, co = $('#b-out').value;
+    const dated = ci && co && co > ci;
+    const rooms = planRooms(h, st), q = dated ? quote(h, ci, co, rooms) : null;
+    const roomsTxt = Object.entries(rooms).map(([t, k]) => `${k} ${RT[t].short}`).join('، ');
+    return { ci, co, dated, rooms, q, roomsTxt, n: dated ? q.nights : 0 };
+  }
+  function renderBooking(h, st) {
+    const d = bookingData(h, st), box = $('.summary');
+    const rtTxt = st.rt === 'auto' ? `اقتراحنا: ${d.roomsTxt}` : d.roomsTxt;
     box.innerHTML = `
-      <p class="sum-n">${nightsTxt(n)}، من ${fmtDay(ci)} لـ ${fmtDay(co)}</p>
-      ${q.seasons.size ? `<p class="sum-season">تواريخك فيها ليالي من موسم ${[...q.seasons].join(' و')}</p>` : ''}
-      ${lines ? `<ul class="sum-lines">${lines}</ul>` : '<p class="muted">اختار غرفة واحدة على الأقل.</p>'}
-      ${q.lines.length ? (q.complete ? `<p class="sum-total"><span>الإجمالي التقديري</span><strong>${money(q.total)}</strong></p>` : `<p class="sum-ask">السعر لتواريخك بنأكده معاك على واتساب بعد الحجز.</p>`) : ''}
-      ${cap ? `<p class="muted small">الغرف دي تكفي ${persons(cap)}.</p>` : ''}`;
-    $('.m-bar-t').textContent = q.complete && q.lines.length ? money(q.total) : nightsTxt(n);
+      <p class="sum-n">${d.dated ? `${nightsTxt(d.n)}، من ${fmtDay(d.ci)} لـ ${fmtDay(d.co)}` : 'لسه مختارتش التاريخ؟ عادي، ابعت ونحدده سوا.'}</p>
+      ${d.q && d.q.seasons.size ? `<p class="sum-season">تواريخك فيها ليالي من موسم ${[...d.q.seasons].join(' و')}</p>` : ''}
+      <p>${persons(st.g)} • ${esc(rtTxt)}</p>
+      ${d.q && d.q.complete ? `<p class="sum-total"><span>الإجمالي التقديري</span><strong>${money(d.q.total)}</strong></p>` : '<p class="sum-ask">السعر بنأكده معاك على واتساب.</p>'}`;
+    $('.m-bar-t').textContent = d.q && d.q.complete ? money(d.q.total) : (d.dated ? nightsTxt(d.n) : '');
+    $('#b-send').href = waLink(bookingMsg(h, st, d, currentRef(h)));
+  }
+  let pendingRef = null;
+  function currentRef() { return pendingRef || (pendingRef = makeRef('ZH')); }
+  function bookingMsg(h, st, d, ref) {
+    return [
+      'السلام عليكم، عايز أحجز من موقع ظلال الحرمين',
+      `رقم الطلب: ${ref}`,
+      `الفندق: ${h.name}`,
+      d.dated ? `الوصول: ${fmtDay(d.ci)} / ${fmtHijri(d.ci)}` : 'التاريخ: لسه هحدده معاكم',
+      d.dated ? `المغادرة: ${fmtDay(d.co)} / ${fmtHijri(d.co)} (${nightsTxt(d.n)})` : '',
+      `عدد الأفراد: ${st.g}`,
+      `الغرف: ${st.rt === 'auto' ? 'اقترحوا عليّا (' + d.roomsTxt + ')' : d.roomsTxt}`,
+      d.q && d.q.complete ? `الإجمالي التقديري: ${money(d.q.total)}` : ''
+    ].filter(Boolean).join('\n');
   }
 
   function makeRef(p) { const d = new Date(); return `${p || 'ZH'}-${String(d.getFullYear()).slice(2)}${pad(d.getMonth() + 1)}${pad(d.getDate())}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`; }
 
-  function submitBooking(h, rooms, f) {
-    const ci = $('#b-in').value, co = $('#b-out').value, g = parseInt($('#b-g').value, 10) || 0;
-    const name = $('#b-name').value.trim(), phone = $('#b-phone').value.trim(), notes = $('#b-notes').value.trim();
-    const picked = Object.entries(rooms).filter(([, k]) => k > 0);
-    let err = '', bad = null;
-    if (!ci || !co || co <= ci) err = 'اختار تاريخ وصول وتاريخ مغادرة بعده.';
-    else if (!picked.length) err = 'اختار غرفة واحدة على الأقل.';
-    else if (g < 1) err = 'اكتب عدد الأفراد.';
-    else if (!name) { err = 'اكتب اسمك بالكامل.'; bad = '#b-name'; }
-    else if (phone.replace(/\D/g, '').length < 8) { err = 'اكتب رقم جوال صحيح عشان نتواصل معاك.'; bad = '#b-phone'; }
-    showErr(f, err); if (err) { if (bad) $(bad).focus(); return; }
-
-    const q = quote(h, ci, co, rooms), n = q.nights, ref = makeRef('ZH');
-    const roomsTxt = picked.map(([t, k]) => `${k} ${RT[t].short}`).join('، ');
-    const msg = [
-      '*طلب حجز جديد من موقع ظلال الحرمين*',
-      `رقم الحجز: ${ref}`,
-      `الفندق: ${h.name}`,
-      `الوصول: ${fmtDay(ci)} / ${fmtHijri(ci)}`,
-      `المغادرة: ${fmtDay(co)} / ${fmtHijri(co)}`,
-      `عدد الليالي: ${n}`,
-      `الغرف: ${roomsTxt}`,
-      `عدد الأفراد: ${g}`,
-      q.complete ? `الإجمالي التقديري: ${money(q.total)}` : 'السعر: محتاج تأكيد',
-      `الاسم: ${name}`,
-      `الجوال: ${phone}`,
-      notes ? `ملاحظات: ${notes}` : ''
-    ].filter(Boolean).join('\n');
-
-    logBooking({ type: 'hotel', ref, hotel: h.name, checkin: ci, checkout: co, nights: n, rooms: roomsTxt, guests: g, total: q.complete ? q.total : '', name, phone, notes });
-    store.set('search', Object.assign(search, { checkin: ci, checkout: co, guests: g }));
-
-    const dlg = $('#confirm');
-    dlg.innerHTML = `
-      <div class="cf">
-        <img src="assets/brand/logo-06.png" alt="" class="cf-logo">
-        <h2 id="confirm-title">حجزك جاهز</h2>
-        <p class="cf-ref">رقم الحجز <strong dir="ltr">${ref}</strong></p>
-        <dl class="cf-sum">
-          <div><dt>الفندق</dt><dd>${esc(h.name)}</dd></div>
-          <div><dt>التاريخ</dt><dd>${fmtDay(ci)} ← ${fmtDay(co)} (${nightsTxt(n)})</dd></div>
-          <div><dt>الغرف</dt><dd>${esc(roomsTxt)} • ${persons(g)}</dd></div>
-          <div><dt>السعر</dt><dd>${q.complete ? money(q.total) + ' (تقديري)' : 'نأكده معاك على واتساب'}</dd></div>
-        </dl>
-        <p class="cf-note">آخر خطوة: ابعت الحجز على واتساب، وفريقنا هيأكد معاك التوفر والسعر وطريقة الدفع.</p>
-        <a class="btn btn-wa wide" id="cf-send" href="${waLink(msg)}" target="_blank" rel="noopener"><span class="ico" data-icon="whatsapp"></span>ابعت الحجز على واتساب</a>
-        <button type="button" class="cf-close">رجوع للحجز</button>
-      </div>`;
-    hydrateIcons(dlg);
-    $('#cf-send', dlg).addEventListener('click', () => { track('Lead', { content_name: h.name, value: q.complete ? q.total : 0, currency: 'SAR' }); setTimeout(() => { $('.cf-note', dlg).textContent = 'اتبعت؟ لو واتساب ما فتحش، كلمنا على ' + C.whatsappDisplay + ' واذكر رقم الحجز.'; }, 600); });
-    $('.cf-close', dlg).addEventListener('click', () => dlg.close());
-    dlg.showModal();
+  function sendBooking(h, st) {
+    const d = bookingData(h, st), ref = currentRef();
+    logBooking({ type: 'hotel', ref, hotel: h.name, checkin: d.dated ? d.ci : '', checkout: d.dated ? d.co : '', nights: d.n, rooms: d.roomsTxt, guests: st.g, total: d.q && d.q.complete ? d.q.total : '', name: '', phone: '', notes: st.rt === 'auto' ? 'اقترحوا عليّا' : '' });
+    track('Lead', { content_name: h.name, value: d.q && d.q.complete ? d.q.total : 0, currency: 'SAR' });
+    if (d.dated) store.set('search', Object.assign(search, { checkin: d.ci, checkout: d.co, guests: st.g }));
+    pendingRef = null;
+    setTimeout(() => renderBooking(h, st), 300);
   }
 
   function logBooking(data) {
