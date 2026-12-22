@@ -242,8 +242,11 @@
           </ul>
         </div>
         <div class="hero-arch">
-          <div class="arch"><div class="slides">${slides}</div></div>
-          <a class="arch-cap" href="#hotel-${hs[0].id}"><strong>${esc(hs[0].name)}</strong><span>مكة المكرمة</span></a>
+          <div class="arch"><div class="slides">${slides}</div>
+            <div class="h-bars">${hs.map((h, k) => `<button type="button" class="h-bar" data-k="${k}" aria-label="${esc(h.name)}"><i></i></button>`).join('')}</div>
+            <a class="arch-cap" href="#hotel-${hs[0].id}"></a>
+          </div>
+          <figure class="hm-thumb" aria-hidden="true"><img src="" alt=""></figure>
         </div>
       </div>
     </section>
@@ -310,16 +313,20 @@
 
   function initHero(hs) {
     const slides = $$('.slide'); if (!slides.length) return;
-    const cap = $('.arch-cap'); let i = 0;
+    const cap = $('.arch-cap'), bars = $$('.h-bar'), th = $('.hm-thumb img'); let i = 0;
     const show = k => {
+      i = k;
       slides.forEach((s, j) => s.classList.toggle('on', j === k));
+      bars.forEach((b, j) => { b.classList.remove('on'); b.classList.toggle('done', j < k); });
+      if (bars[k]) { void bars[k].offsetWidth; bars[k].classList.add('on'); }
       const h = hs[k]; cap.href = `#hotel-${h.id}`;
-      cap.innerHTML = `<strong>${esc(h.name)}</strong><span>مكة المكرمة</span>`;
+      cap.innerHTML = `<span class="cap-t"><strong>${esc(h.name)}</strong><span>${line('pin')}${h.owned ? 'فندقنا' : 'فندق شريك'} • مكة المكرمة</span></span><span class="cap-go">شوف الفندق</span>`;
+      if (th) { const rp = Object.values(h.roomPhoto || {})[0] || (h.photos[3] || h.photos[1] || h.photos[0])[0]; th.src = photo(h, rp, true); th.parentNode.classList.remove('in'); void th.offsetWidth; th.parentNode.classList.add('in'); }
     };
-    show(0);
-    clearInterval(window.__zhHero);
-    if (reduceMotion || slides.length < 2) return;
-    window.__zhHero = setInterval(() => { if (!document.body.contains(slides[0])) return clearInterval(window.__zhHero); i = (i + 1) % slides.length; show(i); }, 5200);
+    const tick = () => { if (!document.body.contains(slides[0])) return clearInterval(window.__zhHero); show((i + 1) % slides.length); };
+    const start = () => { clearInterval(window.__zhHero); if (!reduceMotion && slides.length > 1) window.__zhHero = setInterval(tick, 5200); };
+    bars.forEach(b => b.addEventListener('click', () => { show(Number(b.dataset.k)); start(); }));
+    show(0); start();
   }
 
   function hijriHints(root) {
